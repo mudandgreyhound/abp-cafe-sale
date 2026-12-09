@@ -340,6 +340,13 @@
       <div class="chart-wrap" id="chartHourlyWrap"><canvas id="chartHourly" height="90"></canvas></div>
     </div>
 
+    <div class="chart-box" id="lwSection">
+      <div class="section-title">📅 เทียบวันเดียวกันสัปดาห์ก่อน</div>
+      <div class="section-sub" id="lwSub">ยอดเงินรายชั่วโมง · แท่งทอง = วันนี้ · แท่งฟ้า = สัปดาห์ก่อน</div>
+      <div class="kpi-row" id="lwKpis"></div>
+      <div class="chart-wrap" id="chartLwWrap"><canvas id="chartLw" height="90"></canvas></div>
+    </div>
+
     <hr class="div">
 
     <div class="two-col">
@@ -487,7 +494,7 @@ document.getElementById('smAutoLabel').textContent = `auto-refresh ${SM_REFRESH_
 let autoTimer = null;
 let loadSeq = 0, inflight = 0;
 let toastState = null;
-const charts = { topShops: null, hourly: null, pay: null };
+const charts = { topShops: null, hourly: null, pay: null, lw: null };
 const lastValues = {};
 
 const MOBILE_CHART_BREAKPOINT = 860;
@@ -500,6 +507,7 @@ function handleChartResize() {
   lastChartMode = mode;
   if (lastTopShopsRows.length) renderTopShops(lastTopShopsRows);
   if (lastHourlyRows.length) renderHourly(lastHourlyRows);
+  if (lastLw) renderLastWeek(lastLw);
 }
 let chartResizeTimer = null;
 window.addEventListener('resize', () => { clearTimeout(chartResizeTimer); chartResizeTimer = setTimeout(handleChartResize, 200); });
@@ -610,6 +618,7 @@ function render(d) {
   renderTopShops(d.top_shops);
   lastWeekLabel = lwLabel(d.lastweek_date);
   renderHourly(d.hourly);
+  renderLastWeek(d);
   renderPay(d.payment);
   renderPromo(d.promo);
   renderCustomers(d.customers, t);
@@ -720,6 +729,53 @@ function lwLabel(iso) {
   const [y, m, dd] = iso.split('-').map(Number);
   const wd = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'][new Date(y, m - 1, dd).getDay()];
   return `${wd} ${dd}/${m} (สัปดาห์ก่อน)`;
+}
+
+// 📅 เทียบวันเดียวกันสัปดาห์ก่อน (2026-12-09 ผู้ใช้: เอาแค่ยอดเงิน ทำต่อจากกราฟรายชั่วโมง)
+let lastLw = null;
+function renderLastWeek(d) {
+  lastLw = d;
+  const c = d.compare || {}, t = d.totals || {}, rows = d.hourly || [];
+  const lb = lastWeekLabel.replace(' (สัปดาห์ก่อน)', '');
+  const snapT = d.snapshot_time || '';
+  const live = d.is_today;
+  const up = (c.lastweek_pct || 0) >= 0;
+  const pct = c.net_lastweek_same_time ? `${up ? '▲' : '▼'} ${Math.abs(c.lastweek_pct).toFixed(1)}%` : '—';
+  const diff = c.lastweek_diff || 0;
+  const approx = c.lastweek_exact === false ? '≈ ' : '';
+  document.getElementById('lwSub').textContent =
+    `ยอดเงินรายชั่วโมง · แท่งทอง = ${live ? 'วันนี้' : d.date} · แท่งฟ้า = ${lb} (สัปดาห์ก่อน)`;
+  const card = (label, val, color, sub) => `<div class="card"><div class="lb">${label}</div>
+    <div class="val"${color ? ` style="color:${color}"` : ''}>${val}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
+  document.getElementById('lwKpis').innerHTML = [
+    card(live ? `วันนี้ (ณ ${snapT})` : `${d.date} (ทั้งวัน)`, fmtBaht(t.net), 'var(--terra)'),
+    card(live ? `${lb} ณ ${snapT}` : `${lb} (ทั้งวัน)`, approx + fmtBaht(c.net_lastweek_same_time), '#2E86C1'),
+    card(live ? 'เทียบสัปดาห์ก่อน ณ เวลาเดียวกัน' : 'เทียบสัปดาห์ก่อน (ทั้งวัน)', pct,
+         c.net_lastweek_same_time ? (up ? 'var(--green)' : 'var(--red)') : '',
+         c.net_lastweek_same_time ? `${diff >= 0 ? '+' : '−'}${fmtBaht(Math.abs(diff))}` : ''),
+    card(`${lb} (ทั้งวัน)`, fmtBaht(c.net_lastweek_full)),
+  ].join('');
+
+  const ctx = document.getElementById('chartLw');
+  const wrap = document.getElementById('chartLwWrap');
+  const labels = rows.map(r => String(r.hour).padStart(2, '0'));
+  const horizontal = isMobileChart();
+  const axisKey = horizontal ? 'xAxisID' : 'yAxisID';
+  const valAxis = { position: horizontal ? 'bottom' : 'left', title: { display: true, text: 'ยอดขาย' }, grid: { color: '#f1ebe4' } };
+  const cfg = {
+    type: 'bar',
+    data: { labels, datasets: [
+      { label: live ? 'วันนี้' : d.date, data: rows.map(r => r.net_sales), backgroundColor: '#E3A21A', [axisKey]: 'v' },
+      { label: `${lb} (สัปดาห์ก่อน)`, data: rows.map(r => r.lastweek || 0), backgroundColor: '#2E86C1', [axisKey]: 'v' },
+    ] },
+    options: { indexAxis: horizontal ? 'y' : 'x', responsive: true, maintainAspectRatio: !horizontal,
+      plugins: { legend: { position: 'top' },
+        tooltip: { callbacks: { label: x => `${x.dataset.label}: ${fmtBaht(x.parsed[horizontal ? 'x' : 'y'])}` } } },
+      scales: horizontal ? { y: { ticks: { autoSkip: false } }, v: valAxis } : { x: { ticks: { autoSkip: false } }, v: valAxis } },
+  };
+  wrap.style.height = horizontal ? Math.max(360, labels.length * 34) + 'px' : '';
+  if (charts.lw) charts.lw.destroy();
+  charts.lw = new Chart(ctx, cfg);
 }
 
 function renderHourly(rows) {
