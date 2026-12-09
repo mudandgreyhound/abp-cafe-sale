@@ -336,13 +336,13 @@
 
     <div class="chart-box">
       <div class="section-title">📊 ยอดขายรายชั่วโมง</div>
-      <div class="section-sub">แท่ง = วันนี้ · เส้นประ = เมื่อวาน · เส้นฟ้า = วันเดียวกันสัปดาห์ก่อน · เส้นส้ม = ส่วนลด (แกนขวา)</div>
+      <div class="section-sub">แท่ง = วันนี้ · เส้นประ = เมื่อวาน · เส้นส้ม = ส่วนลด (แกนขวา)</div>
       <div class="chart-wrap" id="chartHourlyWrap"><canvas id="chartHourly" height="90"></canvas></div>
     </div>
 
     <div class="chart-box" id="lwSection">
       <div class="section-title">📅 เทียบวันเดียวกันสัปดาห์ก่อน</div>
-      <div class="section-sub" id="lwSub">ยอดเงินรายชั่วโมง · แท่งทอง = วันนี้ · แท่งฟ้า = สัปดาห์ก่อน</div>
+      <div class="section-sub" id="lwSub">ยอดเงินรายชั่วโมง · แท่งฟ้า = สัปดาห์ก่อน · แท่งทอง = วันนี้</div>
       <div class="kpi-row" id="lwKpis"></div>
       <div class="chart-wrap" id="chartLwWrap"><canvas id="chartLw" height="90"></canvas></div>
     </div>
@@ -744,12 +744,12 @@ function renderLastWeek(d) {
   const diff = c.lastweek_diff || 0;
   const approx = c.lastweek_exact === false ? '≈ ' : '';
   document.getElementById('lwSub').textContent =
-    `ยอดเงินรายชั่วโมง · แท่งทอง = ${live ? 'วันนี้' : d.date} · แท่งฟ้า = ${lb} (สัปดาห์ก่อน)`;
+    `ยอดเงินรายชั่วโมง · แท่งฟ้า = ${lb} (สัปดาห์ก่อน) · แท่งทอง = ${live ? 'วันนี้' : d.date}`;
   const card = (label, val, color, sub) => `<div class="card"><div class="lb">${label}</div>
     <div class="val"${color ? ` style="color:${color}"` : ''}>${val}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
   document.getElementById('lwKpis').innerHTML = [
-    card(live ? `วันนี้ (ณ ${snapT})` : `${d.date} (ทั้งวัน)`, fmtBaht(t.net), 'var(--terra)'),
     card(live ? `${lb} ณ ${snapT}` : `${lb} (ทั้งวัน)`, approx + fmtBaht(c.net_lastweek_same_time), '#2E86C1'),
+    card(live ? `วันนี้ (ณ ${snapT})` : `${d.date} (ทั้งวัน)`, fmtBaht(t.net), 'var(--terra)'),
     card(live ? 'เทียบสัปดาห์ก่อน ณ เวลาเดียวกัน' : 'เทียบสัปดาห์ก่อน (ทั้งวัน)', pct,
          c.net_lastweek_same_time ? (up ? 'var(--green)' : 'var(--red)') : '',
          c.net_lastweek_same_time ? `${diff >= 0 ? '+' : '−'}${fmtBaht(Math.abs(diff))}` : ''),
@@ -765,8 +765,8 @@ function renderLastWeek(d) {
   const cfg = {
     type: 'bar',
     data: { labels, datasets: [
-      { label: live ? 'วันนี้' : d.date, data: rows.map(r => r.net_sales), backgroundColor: '#E3A21A', [axisKey]: 'v' },
       { label: `${lb} (สัปดาห์ก่อน)`, data: rows.map(r => r.lastweek || 0), backgroundColor: '#2E86C1', [axisKey]: 'v' },
+      { label: live ? 'วันนี้' : d.date, data: rows.map(r => r.net_sales), backgroundColor: '#E3A21A', [axisKey]: 'v' },
     ] },
     options: { indexAxis: horizontal ? 'y' : 'x', responsive: true, maintainAspectRatio: !horizontal,
       plugins: { legend: { position: 'top' },
@@ -795,8 +795,6 @@ function renderHourly(rows) {
       { type: 'bar', label: 'ยอดขายวันนี้', data: lastHourlyRows.map(r => r.net_sales), backgroundColor: '#E3A21A', [axisKey]: p, order: 2 },
       { type: 'line', label: 'เมื่อวาน', data: lastHourlyRows.map(r => r.yday), borderColor: '#6b7076', backgroundColor: '#6b7076',
         borderDash: [6, 4], pointRadius: 2, tension: 0.35, [axisKey]: p, order: 1 },
-      { type: 'line', label: lastWeekLabel, data: lastHourlyRows.map(r => r.lastweek || 0), borderColor: '#2E86C1',
-        backgroundColor: '#2E86C1', borderWidth: 2, pointRadius: 2, tension: 0.35, [axisKey]: p, order: 1 },
       { type: 'line', label: 'ส่วนลด', data: lastHourlyRows.map(r => r.discount), borderColor: '#D9532F', backgroundColor: '#D9532F',
         pointRadius: 2, tension: 0.35, [axisKey]: s, order: 0 },
     ] },
