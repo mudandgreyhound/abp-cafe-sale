@@ -336,7 +336,7 @@
 
     <div class="chart-box">
       <div class="section-title">📊 ยอดขายรายชั่วโมง</div>
-      <div class="section-sub">แท่ง = วันนี้ · เส้นประ = เมื่อวาน · เส้นส้ม = ส่วนลด (แกนขวา)</div>
+      <div class="section-sub">แท่ง = วันนี้ · เส้นประ = เมื่อวาน · เส้นฟ้า = วันเดียวกันสัปดาห์ก่อน · เส้นส้ม = ส่วนลด (แกนขวา)</div>
       <div class="chart-wrap" id="chartHourlyWrap"><canvas id="chartHourly" height="90"></canvas></div>
     </div>
 
@@ -608,6 +608,7 @@ function render(d) {
   refEl.classList.toggle('down', !up);
 
   renderTopShops(d.top_shops);
+  lastWeekLabel = lwLabel(d.lastweek_date);
   renderHourly(d.hourly);
   renderPay(d.payment);
   renderPromo(d.promo);
@@ -712,6 +713,15 @@ function renderTopShops(rows) {
   charts.topShops = new Chart(ctx, cfg);
 }
 
+// วันเดียวกันของสัปดาห์ก่อน (2026-12-09) เช่น "พ. 2/12 (สัปดาห์ก่อน)"
+let lastWeekLabel = 'สัปดาห์ก่อน';
+function lwLabel(iso) {
+  if (!iso) return 'สัปดาห์ก่อน';
+  const [y, m, dd] = iso.split('-').map(Number);
+  const wd = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'][new Date(y, m - 1, dd).getDay()];
+  return `${wd} ${dd}/${m} (สัปดาห์ก่อน)`;
+}
+
 function renderHourly(rows) {
   lastHourlyRows = rows || [];
   const ctx = document.getElementById('chartHourly');
@@ -729,6 +739,8 @@ function renderHourly(rows) {
       { type: 'bar', label: 'ยอดขายวันนี้', data: lastHourlyRows.map(r => r.net_sales), backgroundColor: '#E3A21A', [axisKey]: p, order: 2 },
       { type: 'line', label: 'เมื่อวาน', data: lastHourlyRows.map(r => r.yday), borderColor: '#6b7076', backgroundColor: '#6b7076',
         borderDash: [6, 4], pointRadius: 2, tension: 0.35, [axisKey]: p, order: 1 },
+      { type: 'line', label: lastWeekLabel, data: lastHourlyRows.map(r => r.lastweek || 0), borderColor: '#2E86C1',
+        backgroundColor: '#2E86C1', borderWidth: 2, pointRadius: 2, tension: 0.35, [axisKey]: p, order: 1 },
       { type: 'line', label: 'ส่วนลด', data: lastHourlyRows.map(r => r.discount), borderColor: '#D9532F', backgroundColor: '#D9532F',
         pointRadius: 2, tension: 0.35, [axisKey]: s, order: 0 },
     ] },
